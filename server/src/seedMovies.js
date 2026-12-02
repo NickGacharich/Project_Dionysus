@@ -1,97 +1,244 @@
-require("dotenv").config({ path: require("path").resolve(__dirname, "../.env"), });
+
+require("dotenv").config({
+  path: require("path").resolve(__dirname, ".env"),
+});
 
 const mongoose = require("mongoose");
+const axios = require("axios");
 const connectDB = require("./config/database");
 const Movie = require("./models/Movie");
 
-const movies = [
-  {
-    title: "The Dark Knight",
-    description: "Batman faces the Joker, a criminal mastermind determined to plunge Gotham into chaos.",
-    releaseYear: 2008,
-    genres: ["Action", "Crime", "Drama"],
-    posterUrl: "https://image.tmdb.org/t/p/w500/qJ2tW6WMUDux911r6m7haRef0WH.jpg",
-    videoUrl: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4',
-    rating: 9.0,
-  },
-  {
-    title: "Inception",
-    description: "A skilled thief enters people's dreams to steal secrets and attempt an impossible heist.",
-    releaseYear: 2010,
-    genres: ["Action", "Sci-Fi", "Thriller"],
-    posterUrl: "https://image.tmdb.org/t/p/w500/oYuLEt3zVCKq57qu2F8dT7NIa6f.jpg",
-    videoUrl: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4',
-    rating: 8.8,
-  },
-  {
-    title: "Interstellar",
-    description: "Explorers travel beyond Earth in search of a future for humanity.",
-    releaseYear: 2014,
-    genres: ["Adventure", "Drama", "Sci-Fi"],
-    posterUrl: "https://image.tmdb.org/t/p/w500/gEU2QniE6E77NI6lCU6MxlNBvIx.jpg",
-    videoUrl: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4',
-    rating: 8.7,
-  },
-  {
-    title: "Dune: Part Two",
-    description: "Paul Atreides unites with the Fremen while pursuing revenge and confronting his destiny.",
-    releaseYear: 2024,
-    genres: ["Adventure", "Drama", "Sci-Fi"],
-    posterUrl: "https://image.tmdb.org/t/p/w500/1pdfLvkbY9ohJlCjQH2CZjjYVvJ.jpg",
-    videoUrl: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4',
-    rating: 8.5,
-  },
-  {
-    title: "The Batman",
-    description: "Batman investigates corruption in Gotham while pursuing a mysterious serial killer.",
-    releaseYear: 2022,
-    genres: ["Action", "Crime", "Drama"],
-    posterUrl: "https://image.tmdb.org/t/p/w500/74xTEgt7R36Fpooo50r9T25onhq.jpg",
-    videoUrl: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4',
-    rating: 7.8,
-  },
-  {
-    title: "The Matrix",
-    description: "A computer programmer discovers that reality is not what it seems.",
-    releaseYear: 1999,
-    genres: ["Action", "Sci-Fi"],
-    posterUrl: "https://image.tmdb.org/t/p/w500/f89U3ADr1oiB1s9GkdPOEpXUk5H.jpg",
-    videoUrl: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4',
-    rating: 8.7,
-  },
-  {
-    title: "Spider-Man: Into the Spider-Verse",
-    description: "Miles Morales discovers a multiverse filled with different versions of Spider-Man.",
-    releaseYear: 2018,
-    genres: ["Animation", "Action", "Adventure"],
-    posterUrl: "https://image.tmdb.org/t/p/w500/8Vt6mWEReuy4Of61Lnj5Xj704m8.jpg",
-    videoUrl: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4',
-    rating: 8.4,
-  },
-  {
-    title: "Everything Everywhere All at Once",
-    description: "An ordinary woman becomes responsible for saving multiple versions of the universe.",
-    releaseYear: 2022,
-    genres: ["Action", "Adventure", "Sci-Fi"],
-    posterUrl: "https://image.tmdb.org/t/p/w500/w3LxiVYdWWRvEVdn5RYq6jIqkb1.jpg",
-    videoUrl: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4',
-    rating: 7.8,
-  },
+const TMDB_BASE_URL = "https://api.themoviedb.org/3";
+const TMDB_IMAGE_BASE_URL = "https://image.tmdb.org/t/p";
+
+const TMDB_TOKEN = process.env.TMDB_READ_ACCESS_TOKEN;
+
+const TEST_VIDEO_URL = "http://localhost:5000/videos/big-buck-bunny.mp4";
+
+// The 40 movies to import.
+const moviesToImport = [
+  // ACTION
+  { title: "John Wick", year: 2014 },
+  { title: "Gladiator", year: 2000 },
+  { title: "Mad Max: Fury Road", year: 2015 },
+  { title: "Die Hard", year: 1988 },
+  { title: "Mission: Impossible - Fallout", year: 2018 },
+
+  // ADVENTURE
+  { title: "The Lord of the Rings: The Fellowship of the Ring", year: 2001 },
+  { title: "Pirates of the Caribbean: The Curse of the Black Pearl", year: 2003 },
+  { title: "Jurassic Park", year: 1993 },
+  { title: "The Mummy", year: 1999 },
+  { title: "The Revenant", year: 2015 },
+
+  // COMEDY
+  { title: "Superbad", year: 2007 },
+  { title: "The Hangover", year: 2009 },
+  { title: "Groundhog Day", year: 1993 },
+  { title: "Step Brothers", year: 2008 },
+  { title: "The Grand Budapest Hotel", year: 2014 },
+
+  // DRAMA
+  { title: "Fight Club", year: 1999 },
+  { title: "The Shawshank Redemption", year: 1994 },
+  { title: "Whiplash", year: 2014 },
+  { title: "Good Will Hunting", year: 1997 },
+  { title: "The Green Mile", year: 1999 },
+
+  // FANTASY
+  { title: "Harry Potter and the Sorcerer's Stone", year: 2001 },
+  { title: "Pan's Labyrinth", year: 2006 },
+  { title: "The Hobbit: An Unexpected Journey", year: 2012 },
+  { title: "Stardust", year: 2007 },
+  { title: "Doctor Strange", year: 2016 },
+
+  // HORROR
+  { title: "The Conjuring", year: 2013 },
+  { title: "Hereditary", year: 2018 },
+  { title: "The Shining", year: 1980 },
+  { title: "A Nightmare on Elm Street", year: 1984 },
+  { title: "Get Out", year: 2017 },
+
+  // SCI-FI
+  { title: "Blade Runner 2049", year: 2017 },
+  { title: "Arrival", year: 2016 },
+  { title: "Ex Machina", year: 2014 },
+  { title: "Alien", year: 1979 },
+  { title: "Edge of Tomorrow", year: 2014 },
+
+  // THRILLER
+  { title: "Se7en", year: 1995 },
+  { title: "Gone Girl", year: 2014 },
+  { title: "Shutter Island", year: 2010 },
+  { title: "Prisoners", year: 2013 },
+  { title: "Nightcrawler", year: 2014 },
 ];
 
+// Make authenticated requests to TMDB.
+const tmdb = axios.create({
+  baseURL: TMDB_BASE_URL,
+  timeout: 15000,
+  headers: {
+    Authorization: `Bearer ${TMDB_TOKEN}`,
+    accept: "application/json",
+  },
+});
+
+// Find a movie using its title and release year.
+async function searchMovie(title, year) {
+  const response = await tmdb.get("/search/movie", {
+    params: {
+      query: title,
+      year,
+      include_adult: false,
+      language: "en-US",
+    },
+  });
+
+  const results = response.data.results || [];
+
+  // Prefer an exact title and release-year match.
+  const exactMatch = results.find((movie) => {
+    const movieYear = movie.release_date
+      ? Number(movie.release_date.substring(0, 4))
+      : null;
+
+    return (
+      movie.title.toLowerCase() === title.toLowerCase() &&
+      movieYear === year
+    );
+  });
+
+  // Otherwise use the closest search result from that year.
+  return (
+    exactMatch ||
+    results.find((movie) => {
+      const movieYear = movie.release_date
+        ? Number(movie.release_date.substring(0, 4))
+        : null;
+
+      return movieYear === year;
+    }) ||
+    null
+  );
+}
+
+// Retrieve full movie information from TMDB.
+async function getMovieDetails(tmdbId) {
+  const response = await tmdb.get(`/movie/${tmdbId}`, {
+    params: {
+      language: "en-US",
+    },
+  });
+
+  return response.data;
+}
+
+// Convert a TMDB image path into a usable image URL.
+function getImageUrl(path, size) {
+  if (!path) return "";
+
+  return `${TMDB_IMAGE_BASE_URL}/${size}${path}`;
+}
+
+// Import a single movie.
+async function importMovie(movieInfo) {
+  // Check MongoDB first so existing movies are preserved.
+  const existingMovie = await Movie.findOne({
+    title: new RegExp(
+      `^${movieInfo.title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`,
+      "i"
+    ),
+  });
+
+  if (existingMovie) {
+    console.log(`SKIPPED: ${movieInfo.title} already exists.`);
+    return "skipped";
+  }
+
+  console.log(`Searching TMDB: ${movieInfo.title}...`);
+
+  const searchResult = await searchMovie(
+    movieInfo.title,
+    movieInfo.year
+  );
+
+  if (!searchResult) {
+    console.log(`NOT FOUND: ${movieInfo.title}`);
+    return "notFound";
+  }
+
+  const details = await getMovieDetails(searchResult.id);
+
+  const movie = {
+    title: details.title,
+    description:
+      details.overview || "No movie description available.",
+    releaseYear: details.release_date
+      ? Number(details.release_date.substring(0, 4))
+      : movieInfo.year,
+    genres: (details.genres || []).map((genre) => genre.name),
+    posterUrl: getImageUrl(details.poster_path, "w500"),
+    backdropUrl: getImageUrl(details.backdrop_path, "w780"),
+    videoUrl: TEST_VIDEO_URL,
+    rating: details.vote_average
+      ? Math.round(details.vote_average * 10) / 10
+      : 0,
+  };
+
+  await Movie.create(movie);
+
+  console.log(`ADDED: ${movie.title} (${movie.releaseYear})`);
+
+  return "added";
+}
+
+// Main seeding function.
 async function seedMovies() {
+  if (!TMDB_TOKEN) {
+    throw new Error(
+      "TMDB_READ_ACCESS_TOKEN is missing from server/.env"
+    );
+  }
+
+  let added = 0;
+  let skipped = 0;
+  let notFound = 0;
+  let failed = 0;
+
   try {
     await connectDB();
 
-    for (const movie of movies) {
-      await Movie.findOneAndUpdate(
-        { title: movie.title },
-        { $set: movie },
-        { upsert: true, new: true, runValidators: true }
-      );
+    console.log("\nStarting Project Dionysus movie import...\n");
+
+    for (const movie of moviesToImport) {
+      try {
+        const result = await importMovie(movie);
+
+        if (result === "added") added++;
+        if (result === "skipped") skipped++;
+        if (result === "notFound") notFound++;
+      } catch (error) {
+        failed++;
+
+        console.error(
+          `FAILED: ${movie.title} - ${
+            error.response?.data?.status_message || error.message
+          }`
+        );
+      }
     }
 
-    console.log(`Successfully seeded ${movies.length} sample movies.`);
+    console.log("\n========== IMPORT SUMMARY ==========");
+    console.log(`Added:    ${added}`);
+    console.log(`Skipped:  ${skipped}`);
+    console.log(`Not found: ${notFound}`);
+    console.log(`Failed:   ${failed}`);
+    console.log("====================================\n");
+
+    const totalMovies = await Movie.countDocuments();
+
+    console.log(`Total movies in Dionysus: ${totalMovies}`);
   } catch (error) {
     console.error("Movie seeding failed:", error.message);
     process.exitCode = 1;

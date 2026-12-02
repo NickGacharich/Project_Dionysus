@@ -7,6 +7,7 @@ import { VideoPlayerComponent } from './features/video-player/video-player.compo
 import { MovieDetailsComponent } from './features/movie-details/movie-details.component';
 import { authGuard } from './core/guards/auth.guard';
 import { ProfileComponent } from './features/profile/profile.component';
+import { TvDetailsComponent } from './features/tv-details/tv-details.component';
 
 export const routes: Routes = [
   { path: 'login', component: LoginComponent },
@@ -19,6 +20,16 @@ export const routes: Routes = [
   {
     path: 'movie/:id',
     component: MovieDetailsComponent,
+    canActivate: [authGuard],
+  },
+  {
+    path: 'tv/:id',
+    component: TvDetailsComponent,
+    canActivate: [authGuard],
+  },
+  {
+    path: 'watch/episode/:episodeId',
+    component: VideoPlayerComponent,
     canActivate: [authGuard],
   },
   {

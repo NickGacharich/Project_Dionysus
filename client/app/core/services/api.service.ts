@@ -5,6 +5,9 @@ import { Observable } from 'rxjs';
 import {
   Movie,
   MoviesResponse,
+  TvSeason,
+  TvEpisode,
+  SavedEpisode,
 } from '../../shared/models/movies.model';
 
 @Injectable({
@@ -103,6 +106,116 @@ export class ApiService {
   removeFromContinueWatching(movieId: string): Observable<unknown> {
     return this.http.delete(
       `${this.apiUrl}/progress/${movieId}`
+    );
+  }
+
+  getEpisodeProgress(): Observable<{
+    success: boolean;
+    progress: {
+      _id: string;
+      episode: SavedEpisode;
+      currentTime: number;
+      duration: number;
+      completed: boolean;
+      lastWatchedAt: string;
+    }[];
+  }> {
+    return this.http.get<{
+      success: boolean;
+      progress: {
+        _id: string;
+        episode: SavedEpisode;
+        currentTime: number;
+        duration: number;
+        completed: boolean;
+        lastWatchedAt: string;
+      }[];
+    }>(`${this.apiUrl}/progress/episodes`);
+  }
+
+  saveEpisodeProgress(
+    episodeId: string,
+    currentTime: number,
+    duration: number
+  ): Observable<unknown> {
+    return this.http.put(
+      `${this.apiUrl}/progress/episodes/${episodeId}`,
+      { currentTime, duration }
+    );
+  }
+
+  removeEpisodeProgress(episodeId: string): Observable<unknown> {
+    return this.http.delete(
+      `${this.apiUrl}/progress/episodes/${episodeId}`
+    );
+  }
+
+  getTvSeasons(showId: string): Observable<{
+    success: boolean;
+    seasons: TvSeason[];
+  }> {
+    return this.http.get<{
+      success: boolean;
+      seasons: TvSeason[];
+    }>(`${this.apiUrl}/movies/${showId}/seasons`);
+  }
+  
+  getSavedTvSeasonEpisodes(
+    showId: string,
+    seasonNumber: number
+  ): Observable<{
+    success: boolean;
+    count: number;
+    episodes: SavedEpisode[];
+  }> {
+    return this.http.get<{
+      success: boolean;
+      count: number;
+      episodes: SavedEpisode[];
+    }>(
+      `${this.apiUrl}/movies/${showId}/seasons/${seasonNumber}/episodes`
+    );
+  }
+
+  getEpisodeById(
+    episodeId: string
+  ): Observable<{ success: boolean; episode: SavedEpisode }> {
+    return this.http.get<{ success: boolean; episode: SavedEpisode }>(
+      `${this.apiUrl}/movies/episodes/${episodeId}`
+    );
+  }
+
+  updateEpisodeVideo(
+    showId: string,
+    episodeId: string,
+    videoUrl: string
+  ): Observable<{
+    success: boolean;
+    episode: SavedEpisode;
+  }> {
+    return this.http.patch<{
+      success: boolean;
+      episode: SavedEpisode;
+    }>(
+      `${this.apiUrl}/movies/${showId}/episodes/${episodeId}/video`,
+      { videoUrl }
+    );
+  }
+  
+  getTvSeasonEpisodes(
+    showId: string,
+    seasonNumber: number
+  ): Observable<{
+    success: boolean;
+    season: TvSeason;
+    episodes: TvEpisode[];
+  }> {
+    return this.http.get<{
+      success: boolean;
+      season: TvSeason;
+      episodes: TvEpisode[];
+    }>(
+      `${this.apiUrl}/movies/${showId}/seasons/${seasonNumber}`
     );
   }
 }

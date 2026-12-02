@@ -100,50 +100,102 @@
       </div>
 
       <div class="continue-grid">
-        <article
-          class="continue-card"
-          *ngFor="let item of continueWatching">
-
-          <a
-            class="continue-poster"
-            [routerLink]="['/watch', item.movie._id]">
-
-            <img
-              [src]="item.movie.backdropUrl || item.movie.posterUrl"
-              [alt]="item.movie.title"
-            />
-
-            <div class="poster-overlay">
-              <span class="resume-icon">▶</span>
-              <span class="resume-label">Resume</span>
-            </div>
-
-            <div class="poster-progress-track">
-              <div
-                class="poster-progress-fill"
-                [style.width.%]="getProgressPercentage(item)">
+        <ng-container *ngFor="let item of continueWatching">
+      
+          <!-- Movie card -->
+          <article
+            class="continue-card"
+            *ngIf="item.movie as movie">
+      
+            <a
+              class="continue-poster"
+              [routerLink]="['/watch', movie._id]">
+      
+              <img
+                [src]="movie.backdropUrl || movie.posterUrl"
+                [alt]="movie.title"
+              />
+      
+              <div class="poster-overlay">
+                <span class="resume-icon">▶</span>
+                <span class="resume-label">Resume</span>
               </div>
+      
+              <div class="poster-progress-track">
+                <div
+                  class="poster-progress-fill"
+                  [style.width.%]="getProgressPercentage(item)">
+                </div>
+              </div>
+            </a>
+      
+            <div class="continue-info">
+              <h3>{{ movie.title }}</h3>
+      
+              <div class="continue-metadata">
+                <span>{{ getProgressPercentage(item) | number:'1.0-0' }}% watched</span>
+                <span>{{ getRemainingTime(item) }}</span>
+              </div>
+      
+              <button
+                class="remove-progress-button"
+                (click)="removeFromContinueWatching(item)"
+                [disabled]="removingProgressId !== null">
+                {{ removingProgressId === movie._id ? 'Removing...' : 'Remove' }}
+              </button>
             </div>
-          </a>
-
-          <div class="continue-info">
-            <h3>{{ item.movie.title }}</h3>
-          
-            <div class="continue-metadata">
-              <span>{{ getProgressPercentage(item) | number:'1.0-0' }}% watched</span>
-              <span>{{ getRemainingTime(item) }}</span>
+          </article>
+      
+          <!-- Episode card -->
+          <article
+            class="continue-card"
+            *ngIf="item.episode as episode">
+      
+            <a
+              class="continue-poster"
+              [routerLink]="['/watch/episode', episode._id]">
+      
+              <img
+                [src]="episode.stillUrl || episode.show.posterUrl"
+                [alt]="episode.title"
+              />
+      
+              <div class="poster-overlay">
+                <span class="resume-icon">▶</span>
+                <span class="resume-label">Resume Episode</span>
+              </div>
+      
+              <div class="poster-progress-track">
+                <div
+                  class="poster-progress-fill"
+                  [style.width.%]="getProgressPercentage(item)">
+                </div>
+              </div>
+            </a>
+      
+            <div class="continue-info">
+              <h3>{{ episode.show.title }}</h3>
+      
+              <p class="episode-subtitle">
+                S{{ episode.seasonNumber }}:E{{ episode.episodeNumber }}
+                · {{ episode.title }}
+              </p>
+      
+              <div class="continue-metadata">
+                <span>{{ getProgressPercentage(item) | number:'1.0-0' }}% watched</span>
+                <span>{{ getRemainingTime(item) }}</span>
+              </div>
+      
+              <button
+                class="remove-progress-button"
+                (click)="removeFromContinueWatching(item)"
+                [disabled]="removingProgressId !== null">
+                {{ removingProgressId === episode._id ? 'Removing...' : 'Remove' }}
+              </button>
             </div>
-          
-            <button
-              class="remove-progress-button"
-              (click)="removeFromContinueWatching(item)"
-              [disabled]="removingProgressId !== null"
-            >
-              {{ removingProgressId === item.movie._id ? 'Removing...' : 'Remove' }}
-            </button>
-          </div>
-
-        </article>
+          </article>
+      
+        </ng-container>
       </div>
     </section>
 
@@ -167,11 +219,11 @@
       <!-- Genre carousels on the Home page -->
 <div
 class="genre-sections"
-*ngIf="activeCategory === 'Home' && !searchQuery && genreGroups.length"
+*ngIf="activeCategory === 'Home' && !searchQuery && genreGroupsCache.length"
 >
 <section
   class="genre-section"
-  *ngFor="let group of genreGroups"
+  *ngFor="let group of genreGroupsCache; trackBy: trackGenre"
 >
   <div class="genre-heading">
     <h2>{{ group.genre }}</h2>
@@ -181,13 +233,16 @@ class="genre-sections"
   <div class="genre-carousel">
     <article
       class="movie-card"
-      *ngFor="let title of group.titles"
+      *ngFor="let title of group.titles; trackBy: trackTitle"
     >
       <div class="poster">
         <a
           class="poster-link"
-          [routerLink]="['/movie', title.id]"
-        >
+          [routerLink]="[
+            title.type === 'TV Show' ? '/tv' : '/movie',
+            title.id
+          ]"
+        >   
           <img
             [src]="title.poster"
             [alt]="title.name + ' poster'"
@@ -209,8 +264,11 @@ class="genre-sections"
           </p>
 
           <a
-            class="details-button"
-            [routerLink]="['/movie', title.id]"
+            class="poster-link"
+            [routerLink]="[
+              title.type === 'TV Show' ? '/tv' : '/movie',
+              title.id
+            ]"
           >
             View Details
           </a>
@@ -243,7 +301,13 @@ class="genre-sections"
         >
         <article class="movie-card" *ngFor="let title of visibleTitles">
           <div class="poster">
-            <a class="poster-link" [routerLink]="['/movie', title.id]">
+            <a
+              class="poster-link"
+              [routerLink]="[
+                title.type === 'TV Show' ? '/tv' : '/movie',
+                title.id
+              ]"
+            >
               <img
                 [src]="title.poster"
                 [alt]="title.name + ' poster'"
@@ -258,7 +322,13 @@ class="genre-sections"
               </p>
               <p class="hover-genres">{{ title.genre }}</p>
               <p class="hover-description">{{ title.description }}</p>
-              <a class="details-button" [routerLink]="['/movie', title.id]">
+              <a
+                class="poster-link"
+                [routerLink]="[
+                  title.type === 'TV Show' ? '/tv' : '/movie',
+                  title.id
+                ]"
+              >
                 View Details
               </a>
             </div>

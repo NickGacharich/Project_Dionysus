@@ -12,7 +12,13 @@ const playbackProgressSchema = new mongoose.Schema(
     movie: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Movie",
-      required: true,
+      default: null,
+    },
+    
+    episode: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Episode",
+      default: null,
     },
 
     currentTime: {
@@ -42,10 +48,20 @@ const playbackProgressSchema = new mongoose.Schema(
   }
 );
 
-// Each user gets one progress record per movie.
 playbackProgressSchema.index(
   { user: 1, movie: 1 },
-  { unique: true }
+  {
+    unique: true,
+    partialFilterExpression: { movie: { $type: "objectId" } },
+  }
+);
+
+playbackProgressSchema.index(
+  { user: 1, episode: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { episode: { $type: "objectId" } },
+  }
 );
 
 module.exports = mongoose.model(

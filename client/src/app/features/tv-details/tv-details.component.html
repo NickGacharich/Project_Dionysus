@@ -1,0 +1,222 @@
+
+<div class="tv-details-page">
+
+    <div class="loading" *ngIf="isLoading">
+      <p>Loading TV show...</p>
+    </div>
+  
+    <div
+      class="error-state"
+      *ngIf="!isLoading && errorMessage && !show"
+    >
+      <h2>Something went wrong</h2>
+      <p>{{ errorMessage }}</p>
+      <button (click)="goBack()">Back to Dionysus</button>
+    </div>
+  
+    <ng-container *ngIf="show as currentShow">
+  
+      <div
+        class="backdrop"
+        [style.background-image]="
+          'linear-gradient(to top, #0b0a10 5%, rgba(11,10,16,.55) 60%, rgba(11,10,16,.2)), url(' +
+          (currentShow.backdropUrl || currentShow.posterUrl || '') +
+          ')'
+        "
+      ></div>
+  
+      <header class="details-navbar">
+        <button class="back-button" (click)="goBack()">
+          ← Back
+        </button>
+  
+        <span class="brand">DIONYSUS</span>
+      </header>
+  
+      <main class="details-content">
+  
+        <div class="poster-container" *ngIf="currentShow.posterUrl">
+          <img
+            [src]="currentShow.posterUrl"
+            [alt]="currentShow.title + ' poster'"
+          />
+        </div>
+  
+        <section class="show-information">
+  
+          <p class="eyebrow">DIONYSUS TV COLLECTION</p>
+  
+          <h1>{{ currentShow.title }}</h1>
+  
+          <div class="metadata">
+            <span>{{ currentShow.releaseYear }}</span>
+            <span>★ {{ currentShow.rating | number:'1.1-1' }}/10</span>
+  
+            <span *ngFor="let genre of currentShow.genres">
+              {{ genre }}
+            </span>
+          </div>
+  
+          <p class="description">
+            {{ currentShow.description }}
+          </p>
+  
+          <div class="actions">
+            <button
+              class="list-button"
+              [disabled]="isUpdatingList"
+              (click)="toggleMyList()"
+            >
+              {{
+                isUpdatingList
+                  ? 'Updating...'
+                  : isInMyList
+                    ? '✓ In My List'
+                    : '+ Add to My List'
+              }}
+            </button>
+          </div>
+  
+          <p class="notice" *ngIf="errorMessage">
+            {{ errorMessage }}
+          </p>
+  
+        </section>
+      </main>
+  
+      <section class="episodes-section">
+  
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">EXPLORE THE SERIES</p>
+            <h2>Seasons & Episodes</h2>
+          </div>
+        </div>
+  
+        <p *ngIf="isLoadingSeasons" class="loading-message">
+          Loading seasons...
+        </p>
+  
+        <p *ngIf="!isLoadingSeasons && !seasons.length">
+          No seasons are available for this show.
+        </p>
+  
+        <div class="season-selector" *ngIf="seasons.length">
+          <button
+            *ngFor="let season of seasons"
+            [class.active]="
+              selectedSeason?.season_number === season.season_number
+            "
+            (click)="selectSeason(season)"
+          >
+            {{ season.name }}
+          </button>
+        </div>
+  
+        <div class="season-information" *ngIf="selectedSeason">
+  
+          <div class="season-poster" *ngIf="selectedSeason.poster_path">
+            <img
+              [src]="getImageUrl(selectedSeason.poster_path)"
+              [alt]="selectedSeason.name + ' poster'"
+            />
+          </div>
+  
+          <div class="season-description">
+            <h3>{{ selectedSeason.name }}</h3>
+  
+            <p>
+              {{ selectedSeason.episode_count }} episodes
+              <span *ngIf="selectedSeason.air_date">
+                · First aired {{ selectedSeason.air_date | date:'yyyy' }}
+              </span>
+            </p>
+  
+            <p *ngIf="selectedSeason.overview">
+              {{ selectedSeason.overview }}
+            </p>
+          </div>
+  
+        </div>
+  
+        <p *ngIf="isLoadingEpisodes" class="loading-message">
+          Loading episodes...
+        </p>
+  
+        <p *ngIf="episodeErrorMessage" class="notice">
+          {{ episodeErrorMessage }}
+        </p>
+  
+        <div
+          class="episode-list"
+          *ngIf="!isLoadingEpisodes && episodes.length"
+        >
+  
+            <article
+                class="episode-card"
+                *ngFor="let episode of episodes"
+                (click)="playEpisode(episode)"
+            >
+  
+            <div class="episode-image">
+                <img
+                  *ngIf="episode.stillUrl"
+                  [src]="episode.stillUrl"
+                  [alt]="episode.title"
+                  loading="lazy"
+                />
+              
+                <div
+                  class="episode-placeholder"
+                  *ngIf="!episode.stillUrl"
+                >
+                  <span>EPISODE {{ episode.episodeNumber }}</span>
+                </div>
+              
+                <div class="episode-play-icon">
+                  ▶
+                </div>
+              </div>
+  
+            <div class="episode-information">
+  
+                <div class="episode-heading">
+                    <h3>
+                      {{ episode.episodeNumber }}.
+                      {{ episode.title }}
+                    </h3>
+                  
+                    <span>{{ formatRuntime(episode.runtime) }}</span>
+                  </div>
+                  
+                  <p class="episode-date" *ngIf="episode.airDate">
+                    {{ episode.airDate | date:'mediumDate' }}
+                  </p>
+                  
+                  <p class="episode-overview">
+                    {{ episode.description || 'No episode description available.' }}
+                  </p>
+  
+            </div>
+  
+          </article>
+  
+        </div>
+  
+        <p
+          *ngIf="
+            !isLoadingSeasons &&
+            selectedSeason &&
+            !isLoadingEpisodes &&
+            !episodes.length &&
+            !episodeErrorMessage
+          "
+        >
+          No episodes are available for this season.
+        </p>
+  
+      </section>
+  
+    </ng-container>
+  </div>
+  

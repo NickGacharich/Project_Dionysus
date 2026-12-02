@@ -3,10 +3,13 @@ import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { finalize } from 'rxjs';
 import { ApiService } from '../../../../app/core/services/api.service';
 import { AuthService } from '../../core/services/auth.services';
-import { Movie } from '../../../../app/shared/models/movies.model';
+import { finalize, forkJoin } from 'rxjs';
+import {
+  Movie,
+  SavedEpisode,
+} from '../../../../app/shared/models/movies.model';
 
 interface Title {
   id: string;
@@ -22,7 +25,8 @@ interface Title {
 
 interface ContinueWatchingItem {
   _id: string;
-  movie: Movie;
+  movie?: Movie | null;
+  episode?: SavedEpisode | null;
   currentTime: number;
   duration: number;
   completed: boolean;
@@ -49,6 +53,7 @@ export class DashboardComponent implements OnInit {
 
   titles: Title[] = [];
   continueWatching: ContinueWatchingItem[] = [];
+  genreGroupsCache: { genre: string; titles: Title[] }[] = [];
   myList: string[] = this.loadMyList();
 
   isLoading = true;
@@ -118,13 +123,25 @@ export class DashboardComponent implements OnInit {
   }
 
   private loadContinueWatching(): void {
-    this.apiService.getContinueWatching().subscribe({
-      next: (response) => {
-        this.continueWatching = response.progress.filter(
-          (item) =>
-            item.movie &&
-            !item.completed &&
-            item.duration > 0
+    forkJoin({
+      movies: this.apiService.getContinueWatching(),
+      episodes: this.apiService.getEpisodeProgress(),
+    }).subscribe({
+      next: ({ movies, episodes }) => {
+        const movieItems: ContinueWatchingItem[] =
+          movies.progress
+            .filter((item) => item.movie && !item.completed && item.duration > 0)
+            .map((item) => ({ ...item, episode: null }));
+  
+        const episodeItems: ContinueWatchingItem[] =
+          episodes.progress
+            .filter((item) => item.episode && !item.completed && item.duration > 0)
+            .map((item) => ({ ...item, movie: null }));
+  
+        this.continueWatching = [...movieItems, ...episodeItems].sort(
+          (a, b) =>
+            new Date(b.lastWatchedAt).getTime() -
+            new Date(a.lastWatchedAt).getTime()
         );
       },
       error: (error) => {
@@ -179,10 +196,19 @@ export class DashboardComponent implements OnInit {
       return;
     }
   
-    this.removingProgressId = item.movie._id;
+    const progressId = item.movie?._id || item.episode?._id;
   
-    this.apiService
-      .removeFromContinueWatching(item.movie._id)
+    if (!progressId) {
+      return;
+    }
+  
+    this.removingProgressId = progressId;
+  
+    const request$ = item.episode
+      ? this.apiService.removeEpisodeProgress(item.episode._id)
+      : this.apiService.removeFromContinueWatching(item.movie!._id);
+  
+    request$
       .pipe(
         finalize(() => {
           this.removingProgressId = null;
@@ -191,13 +217,14 @@ export class DashboardComponent implements OnInit {
       .subscribe({
         next: () => {
           this.continueWatching = this.continueWatching.filter(
-            (progress) => progress.movie._id !== item.movie._id
+            (progress) => progressId !==
+              (progress.movie?._id || progress.episode?._id)
           );
         },
         error: (error) => {
           console.error('Failed to remove playback progress:', error);
           this.errorMessage =
-            'Could not remove this movie from Continue Watching.';
+            'Could not remove this item from Continue Watching.';
         },
       });
   }
@@ -208,7 +235,7 @@ export class DashboardComponent implements OnInit {
       name: movie.title,
       year: movie.releaseYear,
       genre: movie.genres?.join(', ') || 'Uncategorized',
-      type: 'Movie',
+      type: movie.type || 'Movie',
       rating: `${movie.rating}/10`,
       description: movie.description,
       poster: movie.posterUrl || '',
@@ -233,6 +260,7 @@ export class DashboardComponent implements OnInit {
 
   get visibleTitles(): Title[] {
     let result = this.titles;
+    this.buildGenreGroups();
     const query = this.searchQuery.trim().toLowerCase();
 
     if (this.activeCategory === 'Movies') {
@@ -256,10 +284,11 @@ export class DashboardComponent implements OnInit {
     return result;
   }
 
-  get genreGroups(): { genre: string; titles: Title[] }[] {
+  private buildGenreGroups(): void {
     const groups = new Map<string, Title[]>();
   
-    for (const title of this.visibleTitles) {
+    // Use all movies, not visibleTitles.
+    for (const title of this.titles) {
       const genres = title.genre
         .split(',')
         .map((genre) => genre.trim())
@@ -274,11 +303,11 @@ export class DashboardComponent implements OnInit {
       }
     }
   
-    return Array.from(groups.entries())
+    this.genreGroupsCache = Array.from(groups.entries())
       .map(([genre, titles]) => ({ genre, titles }))
       .sort((a, b) => a.genre.localeCompare(b.genre));
   }
-  
+
   get featuredInList(): boolean {
     return (
       !!this.featuredTitle.id &&
@@ -324,6 +353,14 @@ export class DashboardComponent implements OnInit {
     this.searchQuery = '';
   }
 
+  playMovie(title: Title): void {
+    if (!title.id) {
+      return;
+    }
+  
+    this.router.navigate(['/watch', title.id]);
+  }
+
   toggleProfileMenu(): void {
     this.profileMenuOpen = !this.profileMenuOpen;
   }
@@ -356,6 +393,14 @@ export class DashboardComponent implements OnInit {
     } catch {
       return [];
     }
+  }
+
+  trackGenre(index: number, group: { genre: string }): string {
+    return group.genre;
+  }
+  
+  trackTitle(index: number, title: Title): string {
+    return title.id;
   }
 
   private saveMyList(): void {

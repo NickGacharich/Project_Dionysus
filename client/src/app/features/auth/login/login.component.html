@@ -1,13 +1,20 @@
 
 <div class="auth-page">
-    <div class="auth-card">
+  <div class="auth-card">
+    <div class="brand">
+      <div class="brand-emblem">✦</div>
       <h1>DIONYSUS</h1>
-      <p class="subtitle">Your entertainment universe.</p>
-  
-      <h2>Welcome back</h2>
-      <p class="description">Sign in to continue watching.</p>
-  
-      <form (ngSubmit)="onSubmit()" #loginForm="ngForm">
+      <p class="subtitle">YOUR ENTERTAINMENT UNIVERSE</p>
+    </div>
+
+    <div class="welcome-section">
+      <div class="ornament"></div>
+      <h2>Welcome Back</h2>
+      <p class="description">Your next adventure awaits.</p>
+    </div>
+
+    <form (ngSubmit)="onSubmit()" #loginForm="ngForm">
+      <div class="form-group">
         <label for="email">Email</label>
         <input
           id="email"
@@ -18,7 +25,9 @@
           email
           placeholder="you@example.com"
         />
-  
+      </div>
+
+      <div class="form-group">
         <label for="password">Password</label>
         <input
           id="password"
@@ -28,19 +37,22 @@
           required
           placeholder="Enter your password"
         />
-  
-        <p class="error" *ngIf="errorMessage">
-          {{ errorMessage }}
-        </p>
-  
-        <button type="submit" [disabled]="isLoading || loginForm.invalid">
-          {{ isLoading ? 'Signing in...' : 'Sign In' }}
-        </button>
-      </form>
-  
-      <p class="switch-page">
-        Don't have an account?
-        <a routerLink="/register">Create one</a>
+      </div>
+
+      <p class="error" *ngIf="errorMessage">
+        {{ errorMessage }}
       </p>
-    </div>
+
+      <button type="submit" [disabled]="isLoading || loginForm.invalid">
+        {{ isLoading ? 'Signing in...' : 'Sign In' }}
+      </button>
+    </form>
+
+    <p class="switch-page">
+      New to Dionysus?
+      <a routerLink="/register">Create an account</a>
+    </p>
+
+    <div class="card-footer">✦ &nbsp; ENTER THE UNIVERSE &nbsp; ✦</div>
   </div>
+</div>

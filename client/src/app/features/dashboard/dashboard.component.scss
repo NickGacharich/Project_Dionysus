@@ -17,7 +17,7 @@
   .navbar {
     position: sticky;
     top: 0;
-    z-index: 10;
+    z-index: 100;
     display: flex;
     align-items: center;
     gap: 32px;
@@ -206,7 +206,8 @@
   }
   
   .movie-card:hover {
-    transform: translateY(-5px);
+    transform: scale(1.04);
+    z-index: 2;
   }
   
   .poster {
@@ -505,9 +506,26 @@
   background: #d0baff;
 }
 
-/* My List button stays above overlay */
-.movie-card .list-button {
+/* Keep the My List button clickable above the poster and hover overlay */
+.poster .list-button {
   position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 10;
+  pointer-events: auto;
+}
+
+.poster-link {
+  position: relative;
+  z-index: 1;
+}
+
+.movie-hover-details {
+  z-index: 2;
+}
+
+.details-button {
+  position: relative;
   z-index: 3;
 }
 

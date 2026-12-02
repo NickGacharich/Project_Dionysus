@@ -1,7 +1,9 @@
 
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
+const crypto = require("crypto");
 const User = require("../models/User");
+const RefreshToken = require("../models/RefreshToken");
 
 const createToken = (user) => {
   if (!process.env.JWT_SECRET) {
@@ -13,6 +15,41 @@ const createToken = (user) => {
     process.env.JWT_SECRET,
     { expiresIn: "15m", algorithm: "HS256" }
   );
+};
+
+const REFRESH_TOKEN_EXPIRY_DAYS = 7;
+
+const generateRefreshToken = () => {
+  return crypto.randomBytes(64).toString("hex");
+};
+
+const hashRefreshToken = (token) => {
+  return crypto.createHash("sha256").update(token).digest("hex");
+};
+
+const refreshCookieOptions = () => ({
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: "strict",
+  path: "/api/auth",
+  maxAge: REFRESH_TOKEN_EXPIRY_DAYS * 24 * 60 * 60 * 1000,
+});
+
+const createRefreshToken = async (user) => {
+  const rawToken = generateRefreshToken();
+
+  const expiresAt = new Date(
+    Date.now() +
+      REFRESH_TOKEN_EXPIRY_DAYS * 24 * 60 * 60 * 1000
+  );
+
+  await RefreshToken.create({
+    user: user._id,
+    tokenHash: hashRefreshToken(rawToken),
+    expiresAt,
+  });
+
+  return rawToken;
 };
 
 const publicUser = (user) => ({
@@ -86,11 +123,16 @@ exports.register = async (req, res, next) => {
       passwordHash,
     });
 
+    const accessToken = createToken(user);
+    const refreshToken = await createRefreshToken(user);
+
+    res.cookie("dionysus_refresh", refreshToken, refreshCookieOptions());
+
     return res.status(201).json({
       message: "Account created successfully.",
       user: publicUser(user),
-      token: createToken(user),
-    });
+      token: accessToken,
+  });
   } catch (error) {
     if (error.code === 11000) {
       return res.status(409).json({
@@ -130,10 +172,15 @@ exports.login = async (req, res, next) => {
       });
     }
 
+    const accessToken = createToken(user);
+    const refreshToken = await createRefreshToken(user);
+
+    res.cookie("dionysus_refresh", refreshToken, refreshCookieOptions());
+
     return res.json({
       message: "Login successful.",
       user: publicUser(user),
-      token: createToken(user),
+      token: accessToken,
     });
   } catch (error) {
     next(error);
@@ -217,6 +264,62 @@ exports.updateProfile = async (req, res, next) => {
     return res.json({
       message: "Profile updated successfully.",
       user: publicUser(user),
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.refresh = async (req, res, next) => {
+  try {
+    const rawToken = req.cookies?.dionysus_refresh;
+
+    if (!rawToken) {
+      return res.status(401).json({
+        message: "Refresh token required.",
+      });
+    }
+
+    const tokenHash = hashRefreshToken(rawToken);
+
+    // Atomically consume the refresh token so it cannot be reused.
+    const storedToken = await RefreshToken.findOneAndDelete({
+      tokenHash,
+      revokedAt: null,
+      expiresAt: { $gt: new Date() },
+    });
+
+    if (!storedToken) {
+      res.clearCookie("dionysus_refresh", refreshCookieOptions());
+
+      return res.status(401).json({
+        message: "Invalid or expired refresh token.",
+      });
+    }
+
+    const user = await User.findById(storedToken.user);
+
+    if (!user) {
+      res.clearCookie("dionysus_refresh", refreshCookieOptions());
+
+      return res.status(401).json({
+        message: "User not found.",
+      });
+    }
+
+    // Issue a new access token and rotate the refresh token.
+    const accessToken = createToken(user);
+    const newRefreshToken = await createRefreshToken(user);
+
+    res.cookie(
+      "dionysus_refresh",
+      newRefreshToken,
+      refreshCookieOptions()
+    );
+
+    return res.json({
+      message: "Token refreshed successfully.",
+      token: accessToken,
     });
   } catch (error) {
     next(error);

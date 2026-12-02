@@ -6,6 +6,7 @@ const movieRoutes = require("./routes/movie.routes");
 const watchlistRoutes = require("./routes/watchlist.routes");
 const progressRoutes = require("./routes/progress.routes");
 const path = require("path");
+const cookieParser = require("cookie-parser");
 
 const app = express();
 
@@ -22,6 +23,8 @@ app.use(cors({
 
 // Parse incoming JSON request bodies.
 app.use(express.json({ limit: "10kb" }));
+
+app.use(cookieParser());
 
 // Log incoming requests during development.
 app.use((req, res, next) => {

@@ -10,6 +10,11 @@ import {
   RegisterRequest,
 } from '../../shared/models/auth.model';
 
+interface RefreshResponse {
+  message: string;
+  token: string;
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -22,18 +27,40 @@ export class AuthService {
 
   register(data: RegisterRequest): Observable<AuthResponse> {
     return this.http
-      .post<AuthResponse>(`${this.apiUrl}/register`, data)
+    .post<AuthResponse>(
+      `${this.apiUrl}/register`,
+      data,
+      { withCredentials: true }
+    )
       .pipe(tap((response) => this.saveSession(response)));
   }
 
   login(data: LoginRequest): Observable<AuthResponse> {
     return this.http
-      .post<AuthResponse>(`${this.apiUrl}/login`, data)
+      .post<AuthResponse>(
+        `${this.apiUrl}/login`,
+        data,
+        { withCredentials: true }
+      )
       .pipe(tap((response) => this.saveSession(response)));
   }
 
   getToken(): string | null {
     return sessionStorage.getItem(this.tokenKey);
+  }
+
+  refreshToken(): Observable<RefreshResponse> {
+    return this.http
+      .post<RefreshResponse>(
+        `${this.apiUrl}/refresh`,
+        {},
+        { withCredentials: true }
+      )
+      .pipe(
+        tap((response) => {
+          sessionStorage.setItem(this.tokenKey, response.token);
+        })
+      );
   }
 
   getCurrentUser(): AuthUser | null {

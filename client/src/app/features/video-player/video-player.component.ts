@@ -9,7 +9,7 @@ import {
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ApiService } from '../../../../app/core/services/api.service';
-import { Movie } from '../../../../app/shared/models/movies.model';
+import { Movie, SavedEpisode } from '../../../../app/shared/models/movies.model';
 
 @Component({
   selector: 'app-video-player',
@@ -22,6 +22,8 @@ export class VideoPlayerComponent implements OnInit, OnDestroy {
   @ViewChild('videoElement') videoElement!: ElementRef<HTMLVideoElement>;
 
   movie: Movie | null = null;
+  episode: SavedEpisode | null = null;
+  isEpisodeMode = false;
   loading = true;
   errorMessage = '';
   isPlaying = false;
@@ -34,6 +36,12 @@ export class VideoPlayerComponent implements OnInit, OnDestroy {
   duration = 0;
   volume = 1;
   playbackRate = 1;
+  nextEpisode: SavedEpisode | null = null;
+  showNextEpisodePrompt = false;
+  nextEpisodeCountdown = 10;
+  showReplayPrompt = false;
+  private nextEpisodeTimer: ReturnType<typeof setInterval> | null = null;
+  private readonly videoBaseUrl = 'http://localhost:5000';
 
   private readonly onKeyDown = (event: KeyboardEvent) => {
     if (
@@ -74,42 +82,102 @@ export class VideoPlayerComponent implements OnInit, OnDestroy {
   ) {}
 
   ngOnInit(): void {
-    const id = this.route.snapshot.paramMap.get('id');
+    window.addEventListener('keydown', this.onKeyDown);
 
-    if (!id) {
+  this.route.paramMap.subscribe((params) => {
+    const episodeId = params.get('episodeId');
+    const movieId = params.get('id');
+
+    // Reset player state when the route changes.
+    this.movie = null;
+    this.episode = null;
+    this.loading = true;
+    this.errorMessage = '';
+    this.showResumePrompt = false;
+    this.showNextEpisodePrompt = false;
+    this.showReplayPrompt = false;
+    this.resumePosition = 0;
+    this.savedPosition = 0;
+    this.currentTime = 0;
+    this.duration = 0;
+    this.nextEpisode = null;
+    this.clearNextEpisodeCountdown();
+  
+  // Keep the existing episode/movie loading logic below.
+ 
+  
+    // TV episode playback
+    if (episodeId) {
+      this.isEpisodeMode = true;
+  
+      this.apiService.getEpisodeById(episodeId).subscribe({
+        next: (response) => {
+          this.episode = response.episode;
+        
+          this.apiService.getEpisodeProgress().subscribe({
+            next: (progressResponse) => {
+              const savedProgress = progressResponse.progress.find(
+                (item) =>
+                  item.episode?._id === episodeId && !item.completed
+              );
+        
+              if (savedProgress && savedProgress.currentTime > 1) {
+                this.resumePosition = savedProgress.currentTime;
+                this.savedPosition = savedProgress.currentTime;
+                this.showResumePrompt = true;
+              }
+            },
+            error: (error) => {
+              console.error('Failed to load episode progress:', error);
+            },
+          });
+        
+          this.loading = false;
+        
+          if (!this.episode.videoUrl) {
+            this.errorMessage = 'No video is available for this episode yet.';
+          }
+        },
+        error: (error) => {
+          console.error('Failed to load episode:', error);
+          this.errorMessage = 'Unable to load this episode.';
+          this.loading = false;
+        },
+      });
+  
+      return;
+    }
+  
+    // Movie playback (existing behavior)
+    if (!movieId) {
       this.errorMessage = 'No movie was specified.';
       this.loading = false;
       return;
     }
-
-    this.apiService.getMovie(id).subscribe({
+  
+    this.apiService.getMovie(movieId).subscribe({
       next: (response) => {
         this.movie = response.movie;
+  
         this.apiService.getContinueWatching().subscribe({
           next: (progressResponse) => {
-            console.log('Movie ID:', id);
-  console.log('Progress response:', progressResponse);
-
-  const savedProgress = progressResponse.progress.find(
-            (item) => item.movie?._id === id && !item.completed);
-
-            console.log('Matched saved progress:', savedProgress);
-
+            const savedProgress = progressResponse.progress.find(
+              (item) => item.movie?._id === movieId && !item.completed
+            );
+  
             if (savedProgress && savedProgress.currentTime > 1) {
               this.resumePosition = savedProgress.currentTime;
               this.savedPosition = savedProgress.currentTime;
               this.showResumePrompt = true;
-
-              console.log('Resume prompt enabled:', this.showResumePrompt);
             }
           },
           error: (error) => {
             console.error('Failed to load playback progress:', error);
           },
         });
-
+  
         this.loading = false;
-
+  
         if (!this.movie.videoUrl) {
           this.errorMessage = 'No video is available for this title yet.';
         }
@@ -119,12 +187,12 @@ export class VideoPlayerComponent implements OnInit, OnDestroy {
         this.loading = false;
       },
     });
-
-    window.addEventListener('keydown', this.onKeyDown);
+    })
   }
 
   ngOnDestroy(): void {
     window.removeEventListener('keydown', this.onKeyDown);
+    this.clearNextEpisodeCountdown();
     this.saveProgress();
   }
 
@@ -248,7 +316,7 @@ export class VideoPlayerComponent implements OnInit, OnDestroy {
   }
   
   private saveProgress(force = false): void {
-    if (!this.movie || !this.videoElement) return;
+    if ((!this.movie && !this.episode) || !this.videoElement) return;
   
     const video = this.videoElement.nativeElement;
   
@@ -267,36 +335,153 @@ export class VideoPlayerComponent implements OnInit, OnDestroy {
   
     this.lastSavedTime = video.currentTime;
   
+    const saveRequest = this.movie
+      ? this.apiService.savePlaybackProgress(
+          this.movie._id,
+          video.currentTime,
+          video.duration
+        )
+      : this.apiService.saveEpisodeProgress(
+          this.episode!._id,
+          video.currentTime,
+          video.duration
+        );
+  
+    saveRequest.subscribe({
+      error: (error) => {
+        console.error('Failed to save playback progress:', error);
+        this.lastSavedTime = 0;
+      },
+    });
+  }
+
+  private loadNextEpisode(): void {
+    if (!this.episode) {
+      return;
+    }
+  
+    const showId = this.episode.show._id;
+    const seasonNumber = this.episode.seasonNumber;
+  
     this.apiService
-      .savePlaybackProgress(
-        this.movie._id,
-        video.currentTime,
-        video.duration
-      )
+      .getSavedTvSeasonEpisodes(showId, seasonNumber)
       .subscribe({
+        next: (response) => {
+          const episodes = response.episodes.sort(
+            (a, b) => a.episodeNumber - b.episodeNumber
+          );
+  
+          const currentIndex = episodes.findIndex(
+            (episode) => episode._id === this.episode?._id
+          );
+  
+          this.nextEpisode =
+            currentIndex >= 0
+              ? episodes[currentIndex + 1] ?? null
+              : null;
+  
+          // Start the countdown only after the next episode is loaded.
+          if (this.nextEpisode) {
+            this.showReplayPrompt = false;
+            this.showNextEpisodePrompt = true;
+            this.nextEpisodeCountdown = 10;
+            this.startNextEpisodeCountdown();
+          } else {
+            this.showNextEpisodePrompt = false;
+            this.showReplayPrompt = true;
+          }
+        },
         error: (error) => {
-          console.error('Failed to save playback progress:', error);
-          this.lastSavedTime = 0;
+          console.error('Failed to load next episode:', error);
+          this.nextEpisode = null;
         },
       });
   }
 
+  private startNextEpisodeCountdown(): void {
+    this.clearNextEpisodeCountdown();
+  
+    this.nextEpisodeTimer = setInterval(() => {
+      if (!this.showNextEpisodePrompt) {
+        this.clearNextEpisodeCountdown();
+        return;
+      }
+  
+      this.nextEpisodeCountdown--;
+  
+      if (this.nextEpisodeCountdown <= 0) {
+        this.clearNextEpisodeCountdown();
+        this.playNextEpisode();
+      }
+    }, 1000);
+  }
+  
+  private clearNextEpisodeCountdown(): void {
+    if (this.nextEpisodeTimer) {
+      clearInterval(this.nextEpisodeTimer);
+      this.nextEpisodeTimer = null;
+    }
+  }
+
+  playNextEpisode(): void {
+    if (!this.nextEpisode) {
+      return;
+    }
+  
+    this.clearNextEpisodeCountdown();
+    this.showNextEpisodePrompt = false;
+  
+    this.router.navigate([
+      '/watch/episode',
+      this.nextEpisode._id,
+    ]);
+  }
+
+  replayEpisode(): void {
+    if (!this.videoElement) {
+      return;
+    }
+  
+    this.showReplayPrompt = false;
+    this.videoElement.nativeElement.currentTime = 0;
+    this.currentTime = 0;
+  
+    this.videoElement.nativeElement.play().catch((error) => {
+      console.error('Could not replay episode:', error);
+    });
+  }
+
+  cancelNextEpisode(): void {
+    this.clearNextEpisodeCountdown();
+    this.showNextEpisodePrompt = false;
+  }
+  
+  playNextEpisodeNow(): void {
+    this.playNextEpisode();
+  }
+
   onVideoEnded(): void {
     const video = this.videoElement?.nativeElement;
-    if (!video || !this.movie) return;
+    if (!video || (!this.movie && !this.episode)) return;
   
     this.currentTime = video.duration;
     this.duration = video.duration;
   
-    // Force the final progress update.
     this.saveProgress(true);
+
+    if (this.isEpisodeMode) {
+      this.loadNextEpisode();
+    }
   
     this.isPlaying = false;
     this.showResumePrompt = false;
     this.resumePosition = 0;
     this.savedPosition = 0;
   
-    console.log('Video completed:', this.movie.title);
+    console.log(
+      'Video completed:',
+      this.movie?.title || this.episode?.title
+    );
   }
 
   toggleFullscreen(): void {
@@ -325,5 +510,17 @@ export class VideoPlayerComponent implements OnInit, OnDestroy {
     } else {
       this.router.navigate(['/dashboard']);
     }
+  }
+
+  getVideoUrl(videoUrl: string | undefined): string {
+    if (!videoUrl) {
+      return '';
+    }
+  
+    if (videoUrl.startsWith('http')) {
+      return videoUrl;
+    }
+  
+    return `${this.videoBaseUrl}${videoUrl}`;
   }
 }
