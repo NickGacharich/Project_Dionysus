@@ -14,6 +14,7 @@ const app = express();
 const allowedOrigins = [
   'http://localhost:4200',
   'http://127.0.0.1:4200',
+  'https://project-dionysus-1.onrender.com',
 ];
 
 app.use(cors({
