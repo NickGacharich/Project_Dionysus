@@ -19,7 +19,7 @@ interface RefreshResponse {
   providedIn: 'root',
 })
 export class AuthService {
-  private readonly apiUrl = 'http://localhost:5000/api/auth';
+  private readonly apiUrl = 'https://project-dionysus.onrender.com/api/auth';
   private readonly tokenKey = 'dionysus_token';
   private readonly userKey = 'dionysus_user';
 
