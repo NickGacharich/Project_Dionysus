@@ -41,7 +41,7 @@ export class VideoPlayerComponent implements OnInit, OnDestroy {
   nextEpisodeCountdown = 10;
   showReplayPrompt = false;
   private nextEpisodeTimer: ReturnType<typeof setInterval> | null = null;
-  private readonly videoBaseUrl = 'http://localhost:5000';
+  private readonly videoBaseUrl = 'https://project-dionysus.onrender.com';
 
   private readonly onKeyDown = (event: KeyboardEvent) => {
     if (
