@@ -24,7 +24,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const token = authService.getToken();
 
   const isApiRequest = req.url.startsWith(
-    'http://localhost:5000/api/'
+    'https://project-dionysus.onrender.com/api/'
   );
 
   const isAuthRequest =
