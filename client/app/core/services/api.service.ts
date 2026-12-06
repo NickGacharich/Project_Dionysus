@@ -14,7 +14,7 @@ import {
   providedIn: 'root',
 })
 export class ApiService {
-  private readonly apiUrl = 'http://localhost:5000/api';
+  private readonly apiUrl = 'https://project-dionysus.onrender.com/api';
 
   constructor(private http: HttpClient) {}
 
