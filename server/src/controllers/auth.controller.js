@@ -119,6 +119,7 @@ exports.register = async (req, res, next) => {
 
     const user = await User.create({
       username: cleanUsername,
+      displayName: cleanUsername,
       email: cleanEmail,
       passwordHash,
     });
